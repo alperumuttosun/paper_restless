@@ -13,7 +13,7 @@
 #   step11: selected 6 x 5 model: profiles, bootstrap, subgroups, sensitivity, S13
 #   step12: agreement (ARI) between merged and conditional one-dimensional typologies
 #   step13: partial measurement invariance
-#   Figures are produced at the end of the script.
+#   Figures are produced at the end of the script (PNG, TIFF and PDF; redrawn on every run).
 # Each step is skipped if its output files already exist.
 # Route A / Route B: if one approach fails, the other is used.
 # =====================================================================
@@ -2147,10 +2147,10 @@ message("step13 completed.")
 
 # =====================================================================
 # 6e. Figures (at the end; same file names, overwritten)
-#     Each figure: 1600 dpi PNG + vector PDF
-#     Figure 3: Monte Carlo error distribution, S1-S13
-#     Figure 1: P(compensation regime | need class), with class labels
-#     Figure 2: gradient across all models; main definition black circle, narrow definition grey star
+#     Each figure: 1600 dpi PNG + 1600 dpi TIFF (LZW) + vector PDF
+#     fig1: Monte Carlo error distribution, scenarios 1-13 (Supplementary Figure S1)
+#     fig2: P(compensation regime | need class), with class labels (Figure 1)
+#     fig3: gradient across all models; main definition black circle, narrow definition grey star (Figure 2)
 # =====================================================================
 use_gg <- requireNamespace("ggplot2", quietly = TRUE)                     # Route A: ggplot2; Route B: base R
 DPI_FIG <- 1600                                                          # resolution (all figures)
@@ -2163,17 +2163,23 @@ th_fig <- function(base = 10) {                                          # commo
     legend.text  = ggplot2::element_text(margin = ggplot2::margin(l = 4, r = 10)),
     plot.margin  = ggplot2::margin(10, 14, 10, 10))
 }
-save_gg <- function(p, base, w, h) {                                     # PNG + PDF (Route A)
+save_gg <- function(p, base, w, h) {                                     # PNG + TIFF + PDF (Route A)
   ggplot2::ggsave(paste0(base, ".png"), p, width = w, height = h, dpi = DPI_FIG, bg = "white")
+  ok_tif <- tryCatch({ ggplot2::ggsave(paste0(base, ".tiff"), p, width = w, height = h, dpi = DPI_FIG,
+                                       device = "tiff", compression = "lzw", bg = "white"); TRUE },  # TIFF, Route A: ggsave
+                     error = function(e) FALSE)
+  if (!ok_tif) { grDevices::tiff(paste0(base, ".tiff"), width = w, height = h, units = "in", res = DPI_FIG,
+                                 compression = "lzw", bg = "white"); print(p); grDevices::dev.off() }  # TIFF, Route B: tiff device
   dev_pdf <- if (capabilities("cairo")) grDevices::cairo_pdf else grDevices::pdf  # base pdf if cairo is unavailable
   ggplot2::ggsave(paste0(base, ".pdf"), p, width = w, height = h, device = dev_pdf, bg = "white")
 }
-base_both <- function(base, w, h, draw) {                                # PNG + PDF (Route B, base R)
+base_both <- function(base, w, h, draw) {                                # PNG + TIFF + PDF (Route B, base R)
   grDevices::png(paste0(base, ".png"), width = w, height = h, units = "in", res = DPI_FIG); draw(); grDevices::dev.off()
+  grDevices::tiff(paste0(base, ".tiff"), width = w, height = h, units = "in", res = DPI_FIG, compression = "lzw"); draw(); grDevices::dev.off()
   grDevices::pdf(paste0(base, ".pdf"), width = w, height = h); draw(); grDevices::dev.off()
 }
 
-# Figure 3: Monte Carlo error distribution, S1-S13
+# fig1 (Supplementary Figure S1): Monte Carlo error distribution, scenarios 1-13
 if (file.exists("step04_montecarlo_tekrarlar.csv")) {
   cols <- c("senaryo", "gercek", "M", "C", "C2B_model")
   mt <- rd("step04_montecarlo_tekrarlar.csv")[, cols]
@@ -2184,12 +2190,13 @@ if (file.exists("step04_montecarlo_tekrarlar.csv")) {
     s13 <- rd(s13f)
     mt <- rbind(mt, data.frame(senaryo = "S13_gercekci", gercek = s13$gercek, M = s13$M, C = s13$C, C2B_model = s13$C2B_model))
   }
-  sc <- c(S1_bagimsiz = "S1 No gradient", S2_bagimli = "S2 Gradient", S3_bagimli_guclu = "S3 Strong gradient",
-          S4_bagimli_el_emegi_az = "S4 Small manual group", S5_ihtiyac_yerel_bagimlilik = "S5 Local dep. (need)",
-          S6_odeme_yerel_bagimlilik = "S6 Local dep. (payment)", S7_uc_ihtiyac_profili = "S7 Three need profiles",
-          S8_uc_karsilama_rejimi = "S8 Three regimes", S9_kucuk_orneklem = "S9 N = 1,000",
-          S10_ihtiyaca_gore_odeme = "S10 Payment by need", S11_iki_maddede_etkilesim = "S11 Two-item interaction",
-          S12_ulkeye_gore_odeme = "S12 Payment by country", S13_gercekci = if (grepl("step11", s13f)) "S13 Empirical 6 x 5 model" else "S13 Empirical 5 x 4 model")
+  sc <- c(S1_bagimsiz = "Scenario 1: No gradient", S2_bagimli = "Scenario 2: Gradient", S3_bagimli_guclu = "Scenario 3: Strong gradient",
+          S4_bagimli_el_emegi_az = "Scenario 4: Small manual group", S5_ihtiyac_yerel_bagimlilik = "Scenario 5: Local dep. (need)",
+          S6_odeme_yerel_bagimlilik = "Scenario 6: Local dep. (payment)", S7_uc_ihtiyac_profili = "Scenario 7: Three need profiles",
+          S8_uc_karsilama_rejimi = "Scenario 8: Three regimes", S9_kucuk_orneklem = "Scenario 9: N = 1,000",
+          S10_ihtiyaca_gore_odeme = "Scenario 10: Payment by need", S11_iki_maddede_etkilesim = "Scenario 11: Two-item interaction",
+          S12_ulkeye_gore_odeme = "Scenario 12: Payment by country",
+          S13_gercekci = if (grepl("step11", s13f)) "Scenario 13: Estimated 6 x 5 model" else "Scenario 13: Estimated 5 x 4 model")  # panel labels
   long <- do.call(rbind, lapply(c("M", "C", "C2B_model"), function(k) data.frame(Scenario = sc[mt$senaryo],
             Method = c(M = "Merged", C = "Conditional 1D", C2B_model = "Conditional 2D")[[k]], Error = mt[[k]] - mt$gercek)))
   long <- long[!is.na(long$Error) & !is.na(long$Scenario), ]
@@ -2211,10 +2218,10 @@ if (file.exists("step04_montecarlo_tekrarlar.csv")) {
     for (s in levels(long$Scenario)) { d <- long[long$Scenario == s, ]
       graphics::boxplot(Error ~ Method, data = d, las = 2, main = s, ylab = "Error", xlab = "", cex.axis = .7)
       graphics::abline(h = 0, lty = 2) } })
-  message("Written: fig1_montecarlo_bias.png / .pdf")
+  message("Written: fig1_montecarlo_bias.png / .tiff / .pdf")
 }
 
-# Figure 1: P(B | A) in the selected model, with class labels
+# fig2 (Figure 1): P(B | A) in the selected model, with class labels
 # main model 6 x 5: class labels and display order (generic labels if left empty)
 LAB11A <- c("All-round\nmobile", "Digital and\nmobile", "Digital and\nprotective", "Mobile field", "Manual", "Desk work")  # model classes 1-6
 ORD11A <- c(6, 2, 3, 1, 4, 5)                                           # display order (as in Table 5)
@@ -2265,10 +2272,10 @@ if (file.exists(hm_file)) {
       graphics::par(mar = c(5, 1, 3, 4)); graphics::image(1, seq(0, 1, length.out = 100), t(matrix(seq(0, 1, length.out = 100))),
                      col = cl, axes = FALSE, xlab = "", ylab = ""); graphics::axis(4, las = 1); graphics::box()
       graphics::mtext("P(regime | need)", 3, line = 0.8, cex = .7) }) }
-  message("Written: fig2_need_by_compensation.png / .pdf")
+  message("Written: fig2_need_by_compensation.png / .tiff / .pdf")
 }
 
-# Figure 2: gradient, all models (BIC order)
+# fig3 (Figure 2): gradient, all models (BIC order)
 if (file.exists("step06_12model_gradyan.csv")) {
   if (file.exists("step10_model_secimi.csv")) {                          # 18 models, two definitions (step10)
     g <- rd("step10_model_secimi.csv")[, c("Ka", "Kb", "BIC", "gradyan_eski", "gradyan_yeni")]
@@ -2317,5 +2324,5 @@ if (file.exists("step06_12model_gradyan.csv")) {
     if (any(!is.na(g$gradyan_dijital))) graphics::points(g$gradyan_dijital, yy, pch = 2, col = "grey30")
     graphics::axis(2, at = yy, labels = paste0(g$Ka, " x ", g$Kb), las = 1); graphics::abline(v = 0, lty = 2)
     graphics::legend("bottomright", c("Main definition", "Narrower definition", "Digital-need definition"), pch = c(16, 8, 2), col = c("black", "grey55", "grey30"), bty = "n") })
-  message("Written: fig3_gradient_across_models.png / .pdf")
+  message("Written: fig3_gradient_across_models.png / .tiff / .pdf")
 }
